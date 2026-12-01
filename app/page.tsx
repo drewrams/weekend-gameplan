@@ -112,8 +112,11 @@ const trips = [
 
 type Trip = (typeof trips)[number];
 
-export default function Home() {
+export default function Home() {      
   const [screen, setScreen] = useState<"home" | "results">("home");
+  const [startingLocation, setStartingLocation] = useState("Cincinnati, OH");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [travelers, setTravelers] = useState(4);
   const [budget, setBudget] = useState(1000);
   const [driveTime, setDriveTime] = useState(3);
@@ -334,7 +337,7 @@ export default function Home() {
           <div className="mt-7 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">
-                Cincinnati • {travelers} travelers • {driveTime}-hour drive
+                {startingLocation} • {travelers} travelers • {driveTime}-hour drive • {startDate ? new Date(startDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""} → {endDate ? new Date(endDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""}
               </p>
 
               <h1 className="mt-2 text-4xl font-black md:text-5xl">
@@ -490,10 +493,19 @@ export default function Home() {
               </p>
 
               <input
-                defaultValue="Cincinnati, OH"
+                value={startingLocation}
+                onChange={(e) => setStartingLocation(e.target.value)}
                 className="mt-1 w-full bg-transparent text-lg font-bold outline-none"
               />
             </div>
+
+            <div className="rounded-2xl bg-white/80 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Weekend</p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="rounded-xl bg-white p-3 font-bold outline-none" />
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="rounded-xl bg-white p-3 font-bold outline-none" />
+              </div>
+              </div>
 
             <SliderCard
               title="Travelers"
