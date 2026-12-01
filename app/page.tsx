@@ -1,0 +1,715 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+const sports = [
+  "NFL",
+  "College Football",
+  "College Basketball",
+  "NBA",
+];
+
+const priorities = [
+  "Atmosphere",
+  "Best Game",
+  "Best Value",
+  "Food & Nightlife",
+  "Convenience",
+];
+
+const trips = [
+  {
+    city: "Lexington",
+    state: "KY",
+    badge: "BEST MATCH",
+    event: "Louisville at Kentucky",
+    when: "Saturday • 12:00 PM",
+    cost: 920,
+    score: 91,
+    atmosphere: 97,
+    gameQuality: 92,
+    value: 88,
+    nightlife: 83,
+    convenience: 83,
+    drive: "1 hr 25 min",
+    venue: "Kroger Field",
+    hotel: "University-area hotel",
+    hotelInfo: "Target $220–$260 • close to campus",
+    pregame: "Drake's Lexington",
+    pregameInfo: "Casual • sports-bar atmosphere",
+    after: "Downtown Lexington",
+    afterInfo: "Dinner and drinks after the game",
+    costs: {
+      Tickets: 350,
+      Hotel: 240,
+      "Gas + Parking": 75,
+      "Food + Drinks": 255,
+    },
+    why:
+      "An in-state rivalry gives you the strongest atmosphere while keeping the weekend closest to your target budget.",
+  },
+  {
+    city: "Indianapolis",
+    state: "IN",
+    badge: "BEST SPORTS WEEKEND",
+    event: "NBA + Football Weekend",
+    when: "Friday–Sunday",
+    cost: 1225,
+    score: 94,
+    atmosphere: 88,
+    gameQuality: 87,
+    value: 72,
+    nightlife: 94,
+    convenience: 96,
+    drive: "1 hr 50 min",
+    venue: "Downtown Indianapolis",
+    hotel: "Downtown hotel",
+    hotelInfo: "Walkable to the Gainbridge Fieldhouse area",
+    pregame: "Downtown sports-bar district",
+    pregameInfo: "Multiple pregame and postgame options",
+    after: "Wholesale District",
+    afterInfo: "Walkable nightlife",
+    costs: {
+      Tickets: 525,
+      Hotel: 300,
+      "Gas + Parking": 90,
+      "Food + Drinks": 310,
+    },
+    why:
+      "Indianapolis gives you multiple sports options and excellent walkability, but it requires more budget.",
+  },
+  {
+    city: "Columbus",
+    state: "OH",
+    badge: "BUCKET LIST",
+    event: "Michigan at Ohio State",
+    when: "Saturday",
+    cost: 1640,
+    score: 98,
+    atmosphere: 100,
+    gameQuality: 100,
+    value: 40,
+    nightlife: 90,
+    convenience: 78,
+    drive: "1 hr 45 min",
+    venue: "Ohio Stadium",
+    hotel: "Campus-area hotel",
+    hotelInfo: "Premium rivalry-weekend hotel pricing",
+    pregame: "Ohio State game-day scene",
+    pregameInfo: "Tailgates • bars • restaurants",
+    after: "Short North",
+    afterInfo: "Postgame dining and nightlife",
+    costs: {
+      Tickets: 950,
+      Hotel: 350,
+      "Gas + Parking": 90,
+      "Food + Drinks": 250,
+    },
+    why:
+      "This is the highest-atmosphere option, but rivalry ticket and hotel pricing push it well above your original budget.",
+  },
+];
+
+type Trip = (typeof trips)[number];
+
+export default function Home() {
+  const [screen, setScreen] = useState<"home" | "results">("home");
+  const [travelers, setTravelers] = useState(4);
+  const [budget, setBudget] = useState(1000);
+  const [driveTime, setDriveTime] = useState(3);
+  const [priority, setPriority] = useState("Atmosphere");
+  const [selectedSports, setSelectedSports] = useState(sports);
+  const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+
+  function toggleSport(sport: string) {
+    setSelectedSports((current) =>
+      current.includes(sport)
+        ? current.filter((item) => item !== sport)
+        : [...current, sport]
+    );
+  }
+
+  function budgetStatus(cost: number) {
+    if (cost <= budget) {
+      return {
+        text: "FITS BUDGET",
+        style: "bg-emerald-100 text-emerald-800",
+      };
+    }
+
+    if (cost <= budget * 1.15) {
+      return {
+        text: "BUDGET IS TIGHT",
+        style: "bg-amber-100 text-amber-800",
+      };
+    }
+
+    return {
+      text: "OVER BUDGET",
+      style: "bg-rose-100 text-rose-800",
+    };
+  }
+
+  const rankedTrips = useMemo(() => {
+    return [...trips].sort((a, b) => {
+      const aPenalty = Math.max(0, a.cost - budget) / 20;
+      const bPenalty = Math.max(0, b.cost - budget) / 20;
+
+      const getPriorityBonus = (trip: Trip) => {
+        if (priority === "Atmosphere") return trip.atmosphere * 0.13;
+        if (priority === "Best Game") return trip.gameQuality * 0.13;
+        if (priority === "Best Value") return trip.value * 0.13;
+        if (priority === "Food & Nightlife") return trip.nightlife * 0.13;
+        if (priority === "Convenience") return trip.convenience * 0.13;
+        return 0;
+      };
+
+      const aFinal = a.score + getPriorityBonus(a) - aPenalty;
+      const bFinal = b.score + getPriorityBonus(b) - bPenalty;
+
+      return bFinal - aFinal;
+    });
+  }, [budget, priority]);
+
+  if (selectedTrip) {
+    const status = budgetStatus(selectedTrip.cost);
+
+    const scoreRows = [
+      ["Atmosphere", selectedTrip.atmosphere],
+      ["Game Quality", selectedTrip.gameQuality],
+      ["Value", selectedTrip.value],
+      ["Food & Nightlife", selectedTrip.nightlife],
+      ["Convenience", selectedTrip.convenience],
+    ] as const;
+
+    return (
+      <main className="min-h-screen bg-[#f7f4ed] text-slate-900">
+        <Header />
+
+        <div className="mx-auto max-w-6xl px-6 py-10">
+          <button
+            onClick={() => setSelectedTrip(null)}
+            className="font-bold text-emerald-900"
+          >
+            ← ALL RESULTS
+          </button>
+
+          <div className="mt-8 grid gap-8 lg:grid-cols-[1.2fr_.8fr]">
+            <section>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-full bg-[#d9ff69] px-3 py-2 text-xs font-black">
+                  {selectedTrip.badge}
+                </span>
+
+                <span
+                  className={`rounded-full px-3 py-2 text-xs font-black ${status.style}`}
+                >
+                  {status.text}
+                </span>
+              </div>
+
+              <h1 className="mt-5 text-5xl font-black tracking-tight md:text-6xl">
+                {selectedTrip.city}, {selectedTrip.state}
+              </h1>
+
+              <p className="mt-3 text-2xl font-bold">{selectedTrip.event}</p>
+
+              <p className="mt-1 text-slate-500">
+                {selectedTrip.when} • {selectedTrip.drive} from Cincinnati
+              </p>
+
+              <div className="mt-8 rounded-3xl bg-[#102c24] p-7 text-white">
+                <p className="text-sm font-black uppercase tracking-widest text-lime-300">
+                  Gameplan Score
+                </p>
+
+                <div className="mt-2 text-6xl font-black">
+                  {selectedTrip.score}
+                  <span className="text-2xl text-white/40">/100</span>
+                </div>
+
+                <p className="mt-5 max-w-2xl leading-7 text-white/75">
+                  {selectedTrip.why}
+                </p>
+              </div>
+
+              <h2 className="mt-8 text-2xl font-black">Weekend Gameplan</h2>
+
+              <div className="mt-4 grid gap-4">
+                <InfoCard
+                  emoji="🏟️"
+                  title={selectedTrip.venue}
+                  subtitle={selectedTrip.event}
+                />
+
+                <InfoCard
+                  emoji="🏨"
+                  title={selectedTrip.hotel}
+                  subtitle={selectedTrip.hotelInfo}
+                />
+
+                <InfoCard
+                  emoji="🍻"
+                  title={selectedTrip.pregame}
+                  subtitle={selectedTrip.pregameInfo}
+                />
+
+                <InfoCard
+                  emoji="🌃"
+                  title={selectedTrip.after}
+                  subtitle={selectedTrip.afterInfo}
+                />
+              </div>
+            </section>
+
+            <aside>
+              <div className="rounded-3xl bg-white p-7 shadow-lg">
+                <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                  Estimated Group Total
+                </p>
+
+                <p className="mt-2 text-5xl font-black">
+                  ${selectedTrip.cost.toLocaleString()}
+                </p>
+
+                <div className="mt-7 space-y-4">
+                  {Object.entries(selectedTrip.costs).map(([item, amount]) => (
+                    <div
+                      key={item}
+                      className="flex justify-between border-b border-slate-100 pb-4"
+                    >
+                      <span className="text-slate-500">{item}</span>
+                      <strong>${amount.toLocaleString()}</strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-6 rounded-2xl bg-slate-100 p-4 text-sm leading-6 text-slate-600">
+                  Prototype pricing only. The production version will identify
+                  pricing as live, recently checked, or estimated.
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-3xl bg-white p-7">
+                <h3 className="text-xl font-black">Score Breakdown</h3>
+
+                <div className="mt-6 space-y-5">
+                  {scoreRows.map(([label, score]) => (
+                    <div key={label}>
+                      <div className="mb-2 flex justify-between text-sm">
+                        <span>{label}</span>
+                        <strong>{score}</strong>
+                      </div>
+
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-emerald-800"
+                          style={{ width: `${score}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (screen === "results") {
+    return (
+      <main className="min-h-screen bg-[#f7f4ed] text-slate-900">
+        <Header />
+
+        <div className="mx-auto max-w-6xl px-6 py-12">
+          <button
+            onClick={() => setScreen("home")}
+            className="font-bold text-emerald-900"
+          >
+            ← EDIT SEARCH
+          </button>
+
+          <div className="mt-7 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">
+                Cincinnati • {travelers} travelers • {driveTime}-hour drive
+              </p>
+
+              <h1 className="mt-2 text-4xl font-black md:text-5xl">
+                Your Weekend Gameplans
+              </h1>
+
+              <p className="mt-3 text-slate-500">
+                Ranked with <strong>{priority}</strong> as your top priority.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white p-5 shadow-sm lg:min-w-[320px]">
+              <div className="flex justify-between">
+                <span className="font-bold">Flex My Budget</span>
+                <strong>${budget.toLocaleString()}</strong>
+              </div>
+
+              <input
+                type="range"
+                min="500"
+                max="2500"
+                step="50"
+                value={budget}
+                onChange={(e) => setBudget(Number(e.target.value))}
+                className="mt-4 w-full accent-[#102c24]"
+              />
+            </div>
+          </div>
+
+          <div className="mt-9 grid gap-6 lg:grid-cols-3">
+            {rankedTrips.map((trip, index) => {
+              const status = budgetStatus(trip.cost);
+
+              return (
+                <div
+                  key={trip.city}
+                  className={`overflow-hidden rounded-3xl bg-white ${
+                    index === 0
+                      ? "ring-2 ring-[#102c24] shadow-xl"
+                      : "border border-black/10"
+                  }`}
+                >
+                  <div
+                    className={`p-5 ${
+                      index === 0 ? "bg-[#d9ff69]" : "bg-slate-100"
+                    }`}
+                  >
+                    <div className="flex justify-between gap-3">
+                      <span className="text-xs font-black uppercase tracking-wider">
+                        #{index + 1} {trip.badge}
+                      </span>
+
+                      <span className="text-3xl font-black">{trip.score}</span>
+                    </div>
+                  </div>
+
+                  <div className="p-6">
+                    <h2 className="text-3xl font-black">{trip.city}</h2>
+
+                    <p className="mt-2 font-bold">{trip.event}</p>
+
+                    <p className="mt-1 text-sm text-slate-500">
+                      {trip.when} • {trip.drive}
+                    </p>
+
+                    <div className="mt-6 flex items-end justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold uppercase text-slate-400">
+                          Estimated Total
+                        </p>
+
+                        <p className="text-3xl font-black">
+                          ${trip.cost.toLocaleString()}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`rounded-full px-3 py-2 text-[10px] font-black ${status.style}`}
+                      >
+                        {status.text}
+                      </span>
+                    </div>
+
+                    <div className="mt-5 rounded-2xl bg-[#f7f4ed] p-4">
+                      <div className="flex justify-between text-sm">
+                        <span>Atmosphere</span>
+                        <strong>{trip.atmosphere}/100</strong>
+                      </div>
+
+                      <div className="mt-2 flex justify-between text-sm">
+                        <span>Game Quality</span>
+                        <strong>{trip.gameQuality}/100</strong>
+                      </div>
+
+                      <div className="mt-2 flex justify-between text-sm">
+                        <span>Value</span>
+                        <strong>{trip.value}/100</strong>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => setSelectedTrip(trip)}
+                      className="mt-6 w-full rounded-2xl bg-[#102c24] px-5 py-4 font-black text-white"
+                    >
+                      VIEW GAMEPLAN →
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-8 rounded-3xl border border-dashed border-black/20 p-6 text-sm leading-6 text-slate-500">
+            <strong className="text-slate-900">Prototype:</strong> move the
+            budget slider above and watch the recommendation order change.
+            Exceptional trips remain visible even when they exceed your target.
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f7f4ed] text-slate-900">
+      <Header />
+
+      <section className="mx-auto grid max-w-6xl gap-10 px-6 py-16 lg:grid-cols-2 lg:py-24">
+        <div className="flex flex-col justify-center">
+          <p className="mb-4 text-sm font-black uppercase tracking-[0.2em] text-emerald-700">
+            Sports trips without the 12-tab research session
+          </p>
+
+          <h1 className="text-5xl font-black leading-[0.98] tracking-tight sm:text-7xl">
+            Your free weekend just found a game plan.
+          </h1>
+
+          <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
+            Tell us your budget, travel radius, favorite sports, and trip
+            priority. Weekend Gameplan finds the sports weekends that actually
+            fit.
+          </p>
+        </div>
+
+        <div className="rounded-[2rem] bg-[#d9ff69] p-7 shadow-xl sm:p-9">
+          <p className="text-sm font-black uppercase tracking-widest">
+            Find My Weekend
+          </p>
+
+          <div className="mt-6 space-y-4">
+            <div className="rounded-2xl bg-white/80 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Starting From
+              </p>
+
+              <input
+                defaultValue="Cincinnati, OH"
+                className="mt-1 w-full bg-transparent text-lg font-bold outline-none"
+              />
+            </div>
+
+            <SliderCard
+              title="Travelers"
+              display={`${travelers} people`}
+              min={1}
+              max={8}
+              value={travelers}
+              onChange={setTravelers}
+            />
+
+            <SliderCard
+              title="Total Group Budget"
+              display={`$${budget.toLocaleString()}`}
+              min={500}
+              max={2500}
+              step={50}
+              value={budget}
+              onChange={setBudget}
+            />
+
+            <SliderCard
+              title="Maximum Drive"
+              display={`${driveTime} hours`}
+              min={1}
+              max={6}
+              value={driveTime}
+              onChange={setDriveTime}
+            />
+
+            <div className="rounded-2xl bg-white/80 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Sports
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {sports.map((sport) => (
+                  <button
+                    key={sport}
+                    onClick={() => toggleSport(sport)}
+                    className={`rounded-full px-4 py-2 text-sm font-bold ${
+                      selectedSports.includes(sport)
+                        ? "bg-[#102c24] text-white"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {sport}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/80 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                What Matters Most?
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {priorities.map((item) => (
+                  <button
+                    key={item}
+                    onClick={() => setPriority(item)}
+                    className={`rounded-full px-4 py-2 text-sm font-bold ${
+                      priority === item
+                        ? "bg-[#102c24] text-white"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setScreen("results")}
+            className="mt-6 w-full rounded-2xl bg-[#102c24] px-6 py-4 font-black text-white transition hover:bg-[#174336]"
+          >
+            FIND MY WEEKEND →
+          </button>
+        </div>
+      </section>
+
+      <section className="border-t border-black/10 bg-white">
+        <div className="mx-auto max-w-6xl px-6 py-16">
+          <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">
+            How It Works
+          </p>
+
+          <h2 className="mt-3 text-4xl font-black">
+            Stop searching. Start comparing.
+          </h2>
+
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            <StepCard
+              emoji="🏟️"
+              title="1. We find the games"
+              text="We identify the sports and destinations that fit your dates and travel radius."
+            />
+
+            <StepCard
+              emoji="💰"
+              title="2. We price the trip"
+              text="Tickets, lodging, transportation, food, and parking become one realistic estimate."
+            />
+
+            <div className="rounded-3xl bg-[#102c24] p-6 text-white">
+              <div className="text-3xl">🏆</div>
+
+              <h3 className="mt-4 text-xl font-black">
+                3. You get the Gameplan
+              </h3>
+
+              <p className="mt-2 leading-7 text-white/70">
+                Trips are ranked by atmosphere, value, game quality,
+                entertainment, convenience, and your priorities.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Header() {
+  return (
+    <header className="bg-[#102c24] text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <div className="text-xl font-black tracking-tight">
+          🏆 WEEKEND GAMEPLAN
+        </div>
+
+        <div className="hidden text-sm text-white/70 md:block">
+          Find the weekend worth taking.
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function SliderCard({
+  title,
+  display,
+  min,
+  max,
+  step = 1,
+  value,
+  onChange,
+}: {
+  title: string;
+  display: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="rounded-2xl bg-white/80 p-4">
+      <div className="flex justify-between gap-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          {title}
+        </p>
+
+        <strong>{display}</strong>
+      </div>
+
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-4 w-full accent-[#102c24]"
+      />
+    </div>
+  );
+}
+
+function StepCard({
+  emoji,
+  title,
+  text,
+}: {
+  emoji: string;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="rounded-3xl bg-[#f7f4ed] p-6">
+      <div className="text-3xl">{emoji}</div>
+      <h3 className="mt-4 text-xl font-black">{title}</h3>
+      <p className="mt-2 leading-7 text-slate-600">{text}</p>
+    </div>
+  );
+}
+
+function InfoCard({
+  emoji,
+  title,
+  subtitle,
+}: {
+  emoji: string;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex gap-4 rounded-2xl bg-white p-5">
+      <div className="text-2xl">{emoji}</div>
+
+      <div>
+        <div className="font-black">{title}</div>
+        <div className="mt-1 text-sm text-slate-500">{subtitle}</div>
+      </div>
+    </div>
+  );
+}
