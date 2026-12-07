@@ -37,7 +37,8 @@ export async function GET(request: NextRequest) {
     // A balanced small selection, not an exhaustive listing or quality ranking.
     const selected = ["restaurant", "bar", "pub", "cafe", "museum", "attraction"].flatMap(category => places.filter(place => place.category === category).slice(0, 3));
     return NextResponse.json({ places: selected, supported: true });
-  } catch {
+  } catch (error) {
+  console.error("Places API error:", error);
     return NextResponse.json({ error: "Nearby place data unavailable", places: [] }, { status: 503 });
   }
 }
