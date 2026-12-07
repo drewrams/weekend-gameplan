@@ -110,6 +110,31 @@ const trips = [
   },
 ];
 
+// Prototype-only approximate routing. Replace with a routing API before launch.
+const cityCoordinates: Record<string, [number, number]> = {
+  "cincinnati, oh": [39.1031, -84.5120],
+  "columbus, oh": [39.9612, -82.9988],
+  "indianapolis, in": [39.7684, -86.1581],
+  "lexington, ky": [38.0406, -84.5037],
+  "louisville, ky": [38.2527, -85.7585],
+  "dayton, oh": [39.7589, -84.1916],
+  "cleveland, oh": [41.4993, -81.6944],
+  "chicago, il": [41.8781, -87.6298],
+};
+function approximateDriveHours(from: [number, number], to: [number, number]) {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const latDelta = radians(to[0] - from[0]);
+  const lonDelta = radians(to[1] - from[1]);
+  const a = Math.sin(latDelta / 2) ** 2 + Math.cos(radians(from[0])) * Math.cos(radians(to[0])) * Math.sin(lonDelta / 2) ** 2;
+  const miles = 3959 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return miles === 0 ? 0 : (miles * 1.3 / 55) + 0.2;
+}
+function driveLabel(hours: number) {
+  if (hours === 0) return "Local";
+  const minutes = Math.round(hours * 60 / 5) * 5;
+  return `${Math.floor(minutes / 60)} hr ${String(minutes % 60).padStart(2, "0")} min (approx.)`;
+}
+
 type Trip = (typeof trips)[number];
 
 export default function Home() {      
@@ -153,8 +178,17 @@ export default function Home() {
     };
   }
 
+  const origin = cityCoordinates[startingLocation.trim().toLowerCase()];
+  const matchingTrips = origin ? trips.filter((trip) => {
+    const destination = cityCoordinates[`${trip.city}, ${trip.state}`.toLowerCase()];
+    return destination && approximateDriveHours(origin, destination) <= driveTime;
+  }) : [];
+  const tripDrive = (trip: Trip) => {
+    const destination = cityCoordinates[`${trip.city}, ${trip.state}`.toLowerCase()];
+    return origin && destination ? driveLabel(approximateDriveHours(origin, destination)) : "Unavailable";
+  };
   const rankedTrips = useMemo(() => {
-    return [...trips].sort((a, b) => {
+    return [...matchingTrips].sort((a, b) => {
       const aPenalty = Math.max(0, a.cost - budget) / 20;
       const bPenalty = Math.max(0, b.cost - budget) / 20;
 
@@ -172,7 +206,7 @@ export default function Home() {
 
       return bFinal - aFinal;
     });
-  }, [budget, priority]);
+  }, [budget, priority, startingLocation, driveTime]);
 
   if (selectedTrip) {
     const status = budgetStatus(selectedTrip.cost);
@@ -218,7 +252,7 @@ export default function Home() {
               <p className="mt-3 text-2xl font-bold">{selectedTrip.event}</p>
 
               <p className="mt-1 text-slate-500">
-                {selectedTrip.when} • {selectedTrip.drive} from Cincinnati
+                {selectedTrip.when} • {tripDrive(selectedTrip)} from {startingLocation}
               </p>
 
               <div className="mt-8 rounded-3xl bg-[#102c24] p-7 text-white">
@@ -400,7 +434,7 @@ export default function Home() {
                     <p className="mt-2 font-bold">{trip.event}</p>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      {trip.when} • {trip.drive}
+                      {trip.when} • {tripDrive(trip)}
                     </p>
 
                     <div className="mt-6 flex items-end justify-between gap-3">
