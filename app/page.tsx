@@ -401,6 +401,23 @@ export default function Home() {
             </div>
           </div>
 
+          {rankedTrips.length === 0 && (
+  <div className="rounded-3xl bg-white p-8 text-center shadow-sm">
+    <h2 className="text-2xl font-bold text-slate-900">
+      🏟️ No Sports Weekends Found
+    </h2>
+    <p className="mt-3 text-slate-600">
+      We couldn't find any trips within your selected driving distance.
+      Try expanding your search to 2 or 3 hours.
+    </p>
+    <button
+      onClick={() => setScreen("home")}
+      className="mt-6 rounded-xl bg-emerald-900 px-6 py-3 font-bold text-white"
+    >
+      Adjust My Search
+    </button>
+  </div>
+)}
           <div className="mt-9 grid gap-6 lg:grid-cols-3">
             {rankedTrips.map((trip, index) => {
               const status = budgetStatus(trip.cost);
