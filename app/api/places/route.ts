@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   const query = `[out:json][timeout:15];(nwr["amenity"~"^(restaurant|bar|pub|cafe)$"]["name"](around:1200,${coords.lat},${coords.lon});nwr["tourism"~"^(museum|attraction)$"]["name"](around:1200,${coords.lat},${coords.lon}););out center;`;
   try {
-    const response = await fetch("https://overpass-api.de/api/interpreter", {
+    const response = await fetch("https://"https://overpass.kumi.systems/api/interpreter", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ data: query }),
