@@ -164,6 +164,7 @@ export default function Home() {
   const [selectedSports, setSelectedSports] = useState(sports);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [liveGames, setLiveGames] = useState<LiveGame[]>([]);
+  const [selectedLiveGame, setSelectedLiveGame] = useState<LiveGame | null>(null);
   const [gamesLoading, setGamesLoading] = useState(false);
   const [gamesError, setGamesError] = useState("");
 
@@ -257,6 +258,49 @@ export default function Home() {
       return bFinal - aFinal;
     });
   }, [budget, priority, startingLocation, driveTime]);
+
+  if (selectedLiveGame) {
+    const game = selectedLiveGame;
+    const gameDate = game.dateEvent ? new Date(`${game.dateEvent}T12:00:00`) : null;
+    const dayName = gameDate && !Number.isNaN(gameDate.getTime())
+      ? gameDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+      : "Date to be confirmed";
+    const destinationKey = nbaVenueCities[(game.strVenue ?? "").trim().toLowerCase()];
+    const destination = destinationKey ? cityCoordinates[destinationKey] : undefined;
+    const estimatedDrive = origin && destination
+      ? driveLabel(approximateDriveHours(origin, destination))
+      : "Not available";
+    const isWeekend = gameDate ? [0, 5, 6].includes(gameDate.getDay()) : false;
+    return (
+      <main className="min-h-screen bg-[#f7f4ed] text-slate-900">
+        <Header />
+        <div className="mx-auto max-w-4xl px-6 py-10">
+          <button className="font-bold text-emerald-900" onClick={() => setSelectedLiveGame(null)}>
+            ← ALL RESULTS
+          </button>
+          <div className="mt-8 rounded-3xl bg-white p-8 shadow-sm">
+            <span className="rounded-full bg-emerald-100 px-3 py-2 text-xs font-black text-emerald-900">REAL NBA SCHEDULE</span>
+            <h1 className="mt-5 text-3xl font-black md:text-5xl">{game.strEvent}</h1>
+            <p className="mt-4 text-lg font-bold">{dayName}</p>
+            <p className="mt-2 text-slate-600">{game.strVenue ?? "Venue not listed"} • {destinationKey ?? "City unverified"}</p>
+            <p className="mt-2 text-slate-600">Approximate drive from {startingLocation}: {estimatedDrive}</p>
+            {!isWeekend && <p className="mt-5 rounded-xl bg-amber-50 p-4 text-amber-900">This game is on a weekday. This is a game-centered trip outline, not a Friday-to-Sunday weekend.</p>}
+            <h2 className="mt-8 text-2xl font-black">Your Game Trip Outline</h2>
+            <div className="mt-5 space-y-4">
+              <div className="rounded-2xl border p-5"><strong>Before game day</strong><p className="mt-2 text-slate-600">Choose travel dates, confirm a hotel and plan a restaurant or local activity. No reservations have been made.</p></div>
+              <div className="rounded-2xl border p-5"><strong>Game day: {dayName}</strong><p className="mt-2 text-slate-600">Travel to the venue, allow time for parking and pregame activities, and attend {game.strEvent}. Confirm tipoff time with the official team or venue schedule.</p></div>
+              <div className="rounded-2xl border p-5"><strong>After the game</strong><p className="mt-2 text-slate-600">Plan a meal or overnight stay, then return home when convenient.</p></div>
+            </div>
+            <div className="mt-7 rounded-2xl bg-slate-100 p-5 text-sm text-slate-700">
+              <strong>Cost planning for {travelers} travelers</strong>
+              <p className="mt-2">Group budget: ${budget.toLocaleString()} • ${Math.round(budget / Math.max(travelers, 1)).toLocaleString()} per person.</p>
+              <p className="mt-2">Ticket prices, hotel rates, food costs and availability have not been verified. This is a planning outline, not a bookable package.</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (selectedTrip) {
     const status = budgetStatus(selectedTrip.cost);
@@ -476,6 +520,7 @@ export default function Home() {
                     <p className="text-lg font-black">{game.strEvent}</p>
                     <p className="mt-2 text-sm text-slate-600">{game.dateEvent} • {game.strVenue ?? "Venue not listed"}</p>
                     <p className="mt-2 text-xs text-slate-500">Scheduled event only. Times and availability should be verified before booking.</p>
+                    <button type="button" onClick={() => setSelectedLiveGame(game)} className="mt-4 rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white">VIEW TRIP OUTLINE →</button>
                   </div>
                 ))}
               </div>
