@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const sports = [
   "NFL",
@@ -135,6 +135,21 @@ function driveLabel(hours: number) {
   return `${Math.floor(minutes / 60)} hr ${String(minutes % 60).padStart(2, "0")} min (approx.)`;
 }
 
+type LiveGame = {
+  idEvent: string;
+  strEvent: string;
+  dateEvent: string | null;
+  strTime?: string | null;
+  strVenue?: string | null;
+};
+
+// Arena-to-city mapping is deliberately limited until we add venue geocoding.
+const nbaVenueCities: Record<string, string> = {
+  "gainbridge fieldhouse": "indianapolis, in",
+  "rocket arena": "cleveland, oh",
+  "united center": "chicago, il",
+};
+
 type Trip = (typeof trips)[number];
 
 export default function Home() {      
@@ -148,6 +163,32 @@ export default function Home() {
   const [priority, setPriority] = useState("Atmosphere");
   const [selectedSports, setSelectedSports] = useState(sports);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  const [liveGames, setLiveGames] = useState<LiveGame[]>([]);
+  const [gamesLoading, setGamesLoading] = useState(false);
+  const [gamesError, setGamesError] = useState("");
+
+  useEffect(() => {
+    if (screen !== "results" || !selectedSports.includes("NBA")) return;
+    const controller = new AbortController();
+    async function loadGames() {
+      setGamesLoading(true);
+      setGamesError("");
+      try {
+        const response = await fetch("/api/games", { signal: controller.signal });
+        if (!response.ok) throw new Error("Could not load NBA games");
+        const data: { success?: boolean; games?: LiveGame[] } = await response.json();
+        if (!data.success || !Array.isArray(data.games)) throw new Error("NBA data unavailable");
+        setLiveGames(data.games);
+      } catch (error) {
+        if (!controller.signal.aborted) setGamesError("NBA schedules are temporarily unavailable. Try again later.");
+      } finally {
+        if (!controller.signal.aborted) setGamesLoading(false);
+      }
+    }
+    void loadGames();
+    return () => controller.abort();
+  }, [screen, selectedSports]);
+
 
   function toggleSport(sport: string) {
     setSelectedSports((current) =>
@@ -187,6 +228,15 @@ export default function Home() {
     const destination = cityCoordinates[`${trip.city}, ${trip.state}`.toLowerCase()];
     return origin && destination ? driveLabel(approximateDriveHours(origin, destination)) : "Unavailable";
   };
+  const nearbyLiveGames = liveGames.filter((game) => {
+    if (!origin || !game.dateEvent) return false;
+    if (startDate && game.dateEvent < startDate) return false;
+    if (endDate && game.dateEvent > endDate) return false;
+    const destinationKey = nbaVenueCities[(game.strVenue ?? "").trim().toLowerCase()];
+    const destination = destinationKey ? cityCoordinates[destinationKey] : undefined;
+    return !!destination && approximateDriveHours(origin, destination) <= driveTime;
+  });
+
   const rankedTrips = useMemo(() => {
     return [...matchingTrips].sort((a, b) => {
       const aPenalty = Math.max(0, a.cost - budget) / 20;
@@ -401,6 +451,38 @@ export default function Home() {
             </div>
           </div>
 
+          <section className="mt-9 rounded-3xl bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-black">Real NBA Games Near You</h2>
+              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">LIVE SCHEDULE DATA</span>
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              Games from TheSportsDB, filtered by your dates and approximate driving range.
+              This first version recognizes NBA venues in Indianapolis, Cleveland, and Chicago only.
+              Tickets, hotels, and full itineraries are not connected yet.
+            </p>
+            {!selectedSports.includes("NBA") ? (
+              <p className="mt-5 text-slate-600">Select NBA in your search to see live NBA schedules.</p>
+            ) : gamesLoading ? (
+              <p className="mt-5 text-slate-600">Loading NBA games...</p>
+            ) : gamesError ? (
+              <p className="mt-5 text-rose-700" role="alert">{gamesError}</p>
+            ) : nearbyLiveGames.length === 0 ? (
+              <p className="mt-5 text-slate-600">No matching NBA games in the currently available schedule. Try different dates or a longer drive. Some venues are not supported yet.</p>
+            ) : (
+              <div className="mt-5 grid gap-3 md:grid-cols-2">
+                {nearbyLiveGames.map((game) => (
+                  <div key={game.idEvent} className="rounded-2xl border border-slate-200 p-5">
+                    <p className="text-lg font-black">{game.strEvent}</p>
+                    <p className="mt-2 text-sm text-slate-600">{game.dateEvent} • {game.strVenue ?? "Venue not listed"}</p>
+                    <p className="mt-2 text-xs text-slate-500">Scheduled event only. Times and availability should be verified before booking.</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <h2 className="mt-10 text-2xl font-black">Sample Weekend Itineraries</h2>
+          <p className="mt-2 text-sm text-slate-600">The trips below are examples, not verified events for your selected dates. Prices are illustrative.</p>
           {rankedTrips.length === 0 && (
   <div className="rounded-3xl bg-white p-8 text-center shadow-sm">
     <h2 className="text-2xl font-bold text-slate-900">
