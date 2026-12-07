@@ -135,6 +135,8 @@ function driveLabel(hours: number) {
   return `${Math.floor(minutes / 60)} hr ${String(minutes % 60).padStart(2, "0")} min (approx.)`;
 }
 
+type NearbyPlace = { id: string; name: string; category: string; distanceMeters: number; };
+
 type LiveGame = {
   idEvent: string;
   strEvent: string;
@@ -165,6 +167,9 @@ export default function Home() {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [liveGames, setLiveGames] = useState<LiveGame[]>([]);
   const [selectedLiveGame, setSelectedLiveGame] = useState<LiveGame | null>(null);
+  const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
+  const [placesLoading, setPlacesLoading] = useState(false);
+  const [placesError, setPlacesError] = useState("");
   const [gamesLoading, setGamesLoading] = useState(false);
   const [gamesError, setGamesError] = useState("");
 
@@ -190,6 +195,29 @@ export default function Home() {
     return () => controller.abort();
   }, [screen, selectedSports]);
 
+
+  useEffect(() => {
+    if (!selectedLiveGame) return;
+    const controller = new AbortController();
+    async function loadPlaces() {
+      setNearbyPlaces([]);
+      setPlacesError("");
+      setPlacesLoading(true);
+      try {
+        const venue = selectedLiveGame?.strVenue ?? "";
+        const response = await fetch(`/api/places?venue=${encodeURIComponent(venue)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Places unavailable");
+        const data: { places?: NearbyPlace[] } = await response.json();
+        setNearbyPlaces(Array.isArray(data.places) ? data.places : []);
+      } catch {
+        if (!controller.signal.aborted) setPlacesError("Nearby places are temporarily unavailable.");
+      } finally {
+        if (!controller.signal.aborted) setPlacesLoading(false);
+      }
+    }
+    void loadPlaces();
+    return () => controller.abort();
+  }, [selectedLiveGame]);
 
   function toggleSport(sport: string) {
     setSelectedSports((current) =>
@@ -291,6 +319,21 @@ export default function Home() {
               <div className="rounded-2xl border p-5"><strong>Game day: {dayName}</strong><p className="mt-2 text-slate-600">Travel to the venue, allow time for parking and pregame activities, and attend {game.strEvent}. Confirm tipoff time with the official team or venue schedule.</p></div>
               <div className="rounded-2xl border p-5"><strong>After the game</strong><p className="mt-2 text-slate-600">Plan a meal or overnight stay, then return home when convenient.</p></div>
             </div>
+            <section className="mt-8">
+              <h2 className="text-2xl font-black">Places Near the Arena</h2>
+              <p className="mt-2 text-sm text-slate-600">Nearby restaurants, bars and attractions from OpenStreetMap. Distances are straight-line estimates. Check opening hours, suitability and availability before visiting.</p>
+              {placesLoading ? <p className="mt-4">Finding nearby places...</p> : placesError ? <p className="mt-4 text-rose-700">{placesError}</p> : nearbyPlaces.length ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {nearbyPlaces.map(place => (
+                    <div key={place.id} className="rounded-2xl border p-4">
+                      <p className="font-bold">{place.name}</p>
+                      <p className="mt-1 text-sm text-slate-600">{place.category} • ~{Math.round(place.distanceMeters / 100) / 10} km away</p>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-4 text-slate-600">No nearby listings available for this venue yet.</p>}
+              <p className="mt-3 text-xs text-slate-500">Place data © OpenStreetMap contributors (ODbL). This prototype currently supports Gainbridge Fieldhouse only.</p>
+            </section>
             <div className="mt-7 rounded-2xl bg-slate-100 p-5 text-sm text-slate-700">
               <strong>Cost planning for {travelers} travelers</strong>
               <p className="mt-2">Group budget: ${budget.toLocaleString()} • ${Math.round(budget / Math.max(travelers, 1)).toLocaleString()} per person.</p>
